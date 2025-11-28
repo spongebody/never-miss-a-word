@@ -7,6 +7,7 @@ import {
   createTag,
   deleteTag,
   renameTag,
+  exportAllVocab,
 } from "../libs/db";
 import { callLLMTranslate } from "../libs/llm";
 import { MessageType } from "../libs/messages";
@@ -97,6 +98,13 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message?.type === MessageType.RENAME_TAG) {
     renameTag(message.oldName as string, message.newName as string)
       .then(() => sendResponse({ success: true }))
+      .catch((err) => sendResponse({ success: false, error: err.message }));
+    return true;
+  }
+
+  if (message?.type === MessageType.EXPORT_VOCAB) {
+    exportAllVocab()
+      .then((items) => sendResponse({ success: true, items }))
       .catch((err) => sendResponse({ success: false, error: err.message }));
     return true;
   }

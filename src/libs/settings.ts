@@ -8,6 +8,7 @@ const DEFAULT_SETTINGS: Settings = {
   showPhonetic: true,
   showExample: true,
   showDefinition: true,
+  hotkey: "Alt+T",
 };
 
 export async function getSettings(): Promise<Settings> {

@@ -136,3 +136,7 @@ export async function renameTag(oldName: string, newName: string): Promise<void>
     item.sync_status = "local_only";
   });
 }
+
+export async function exportAllVocab(): Promise<VocabItem[]> {
+  return db.vocab_items.filter((item) => !item.is_deleted).toArray();
+}

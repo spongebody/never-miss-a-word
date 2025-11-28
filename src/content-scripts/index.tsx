@@ -4,6 +4,7 @@ import { MessageType } from "../libs/messages";
 import { DEFAULT_SETTINGS, getSettings } from "../libs/settings";
 import { sendMessage } from "../libs/runtime";
 import { TranslationResult, TranslationType } from "../libs/types";
+import { matchHotkey } from "./keybinding";
 
 interface SelectionState {
   text: string;
@@ -28,6 +29,14 @@ let root: ReturnType<typeof createRoot> | null = null;
 captureSelection();
 document.addEventListener("mouseup", captureSelection);
 document.addEventListener("keyup", captureSelection);
+document.addEventListener("keydown", (e) => {
+  if (matchHotkey(e, currentHotkey)) {
+    e.preventDefault();
+    startTranslation();
+  }
+});
+
+let currentHotkey = DEFAULT_SETTINGS.hotkey;
 
 chrome.runtime.onMessage.addListener((message) => {
   if (message?.type === MessageType.TRIGGER_TRANSLATION) {
@@ -209,7 +218,10 @@ const FloatingCard: React.FC<UiState> = ({
   const [status, setStatus] = useState<string>("");
 
   useEffect(() => {
-    getSettings().then(setSettings);
+    getSettings().then((s) => {
+      setSettings(s);
+      currentHotkey = s.hotkey || DEFAULT_SETTINGS.hotkey;
+    });
   }, []);
 
   useEffect(() => {

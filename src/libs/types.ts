@@ -36,6 +36,7 @@ export interface Settings {
   showPhonetic: boolean;
   showExample: boolean;
   showDefinition: boolean;
+  hotkey: string;
 }
 
 export interface VocabItem {

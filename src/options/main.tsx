@@ -26,6 +26,7 @@ const App: React.FC = () => {
   const [typeFilter, setTypeFilter] = useState<"" | "word" | "sentence">("");
   const [bulkTagInput, setBulkTagInput] = useState("");
   const [allTags, setAllTags] = useState<string[]>([]);
+  const [exportFormat, setExportFormat] = useState<"json" | "csv">("json");
 
   useEffect(() => {
     getSettings().then(setSettings);
@@ -105,6 +106,20 @@ const App: React.FC = () => {
     loadTags();
   }
 
+  async function handleExport() {
+    const res = await sendMessage({ type: MessageType.EXPORT_VOCAB });
+    if (!res?.success) return;
+    const items: VocabItem[] = res.items;
+    if (exportFormat === "json") {
+      const blob = new Blob([JSON.stringify(items, null, 2)], { type: "application/json" });
+      triggerDownload(blob, "vocab-export.json");
+    } else {
+      const csv = toCsv(items);
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      triggerDownload(blob, "vocab-export.csv");
+    }
+  }
+
   const toggleSelect = (id?: string) => {
     if (!id) return;
     const next = new Set(selected);
@@ -162,6 +177,8 @@ const App: React.FC = () => {
               onChange={(e) => setSettings({ ...settings, targetLang: e.target.value })}
               placeholder="zh-CN"
             />
+            <label style={styles.label}>翻译快捷键</label>
+            <HotkeyInput value={settings.hotkey} onChange={(hotkey) => setSettings({ ...settings, hotkey })} />
             <button style={styles.primaryBtn} onClick={handleSaveSettings} disabled={saving}>
               {saving ? "Saving..." : "Save settings"}
             </button>
@@ -245,6 +262,19 @@ const App: React.FC = () => {
                 批量追加标签
               </button>
             </div>
+            <div style={{ display: "flex", gap: 8, marginBottom: 12, alignItems: "center" }}>
+              <select
+                style={{ ...styles.input, width: 140 }}
+                value={exportFormat}
+                onChange={(e) => setExportFormat(e.target.value as any)}
+              >
+                <option value="json">JSON</option>
+                <option value="csv">CSV</option>
+              </select>
+              <button style={styles.secondaryBtn} onClick={handleExport}>
+                导出
+              </button>
+            </div>
             <div style={{ display: "grid", gap: 10 }}>
               {vocab.map((item) => (
                 <VocabCard
@@ -303,6 +333,40 @@ const Toggle: React.FC<{ checked: boolean; onChange: (checked: boolean) => void 
       <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
       <span>{checked ? "On" : "Off"}</span>
     </label>
+  );
+};
+
+const HotkeyInput: React.FC<{ value: string; onChange: (v: string) => void }> = ({ value, onChange }) => {
+  const [display, setDisplay] = useState(value);
+
+  useEffect(() => {
+    setDisplay(value);
+  }, [value]);
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    e.preventDefault();
+    const parts: string[] = [];
+    if (e.ctrlKey) parts.push("Ctrl");
+    if (e.metaKey) parts.push("Meta");
+    if (e.altKey) parts.push("Alt");
+    if (e.shiftKey) parts.push("Shift");
+    const key = e.key.length === 1 ? e.key.toUpperCase() : e.key;
+    if (!["Control", "Shift", "Alt", "Meta"].includes(key)) {
+      parts.push(key);
+    }
+    const hotkey = parts.join("+");
+    setDisplay(hotkey);
+    onChange(hotkey);
+  };
+
+  return (
+    <input
+      style={styles.input}
+      value={display}
+      placeholder="Press keys (e.g. Alt+T)"
+      onKeyDown={handleKeyDown}
+      onChange={() => {}}
+    />
   );
 };
 
@@ -395,6 +459,63 @@ function parseTags(input: string): string[] {
     .split(",")
     .map((t) => t.trim())
     .filter(Boolean);
+}
+
+function triggerDownload(blob: Blob, filename: string) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function toCsv(items: VocabItem[]): string {
+  const headers = [
+    "id",
+    "type",
+    "source_text",
+    "translation",
+    "word",
+    "sentence",
+    "phonetic",
+    "definition_en",
+    "context_sentence",
+    "context_sentence_translation",
+    "sentence_translation_literal",
+    "sentence_translation_natural",
+    "keywords",
+    "tags",
+    "created_at",
+  ];
+  const escape = (v: any) => {
+    if (v === undefined || v === null) return "";
+    const str = String(v).replace(/\"/g, '""');
+    return `"${str}"`;
+  };
+  const rows = items.map((item) => {
+    const keywords =
+      item.keywords?.map((kw: any) => (typeof kw === "string" ? kw : `${kw.word}:${kw.translation ?? ""}`)).join("|") ??
+      "";
+    return [
+      escape(item.id),
+      escape(item.type),
+      escape(item.source_text),
+      escape(item.translation),
+      escape(item.word),
+      escape(item.sentence),
+      escape(item.phonetic),
+      escape(item.definition_en),
+      escape(item.context_sentence),
+      escape(item.context_sentence_translation),
+      escape(item.sentence_translation_literal),
+      escape(item.sentence_translation_natural),
+      escape(keywords),
+      escape((item.tags ?? []).join("|")),
+      escape(item.meta?.created_at ? new Date(item.meta.created_at).toISOString() : ""),
+    ].join(",");
+  });
+  return [headers.join(","), ...rows].join("\n");
 }
 
 const styles: Record<string, React.CSSProperties> = {
